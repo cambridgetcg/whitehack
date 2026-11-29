@@ -14,29 +14,106 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { CHECK_MANIFEST } from "../src/core.js";
 
-// ── NEN CLASSIFICATIONS (mirrors nen-classifier.ts for CLI use) ──
+// ── NEN CLASSIFICATIONS (derived dynamically from CHECK_MANIFEST so zero checks are silently dropped) ──
 
-const CHECK_NEN = {
-  "silent-failure":    { nen: "enhancer",    cs: 2, severity: "medium-high", bonus: 1.5 },
-  "hardcoded-secret":  { nen: "enhancer",    cs: 2, severity: "high",        bonus: 2.0 },
-  "exposed-config":    { nen: "enhancer",    cs: 2, severity: "high",        bonus: 2.0 },
-  "unsafe-eval":       { nen: "enhancer",    cs: 2, severity: "medium-high", bonus: 2.0 },
-  "cache-as-live":     { nen: "conjurer",    cs: 4, severity: "heuristic",   bonus: 1.2 },
-  "stale-oracle":      { nen: "emitter",     cs: 4, severity: "medium-high", bonus: 1.5 },
-  "spot-price-as-fair":{ nen: "emitter",     cs: 1, severity: "heuristic",   bonus: 1.3 },
-  "unchecked-transfer":{ nen: "enhancer",    cs: 2, severity: "medium-high", bonus: 1.8 },
-  "float-money":       { nen: "conjurer",    cs: 1, severity: "medium-high", bonus: 1.5 },
-  "silent-revert":     { nen: "transmuter",  cs: 3, severity: "heuristic",   bonus: 1.2 },
-  "decision-without-why": { nen: "transmuter", cs: 3, severity: "heuristic", bonus: 1.3 },
-  "static-aead-nonce": { nen: "enhancer",    cs: 1, severity: "heuristic",   bonus: 1.3 },
-  "signature-fail-open": { nen: "enhancer",  cs: 2, severity: "medium-high", bonus: 2.0 },
-  "webhook-reencoded-body": { nen: "transmuter", cs: 1, severity: "heuristic", bonus: 1.2 },
-  "signed-webhook-without-replay-guard": { nen: "emitter", cs: 4, severity: "heuristic", bonus: 1.3 },
+const NEN_OVERRIDES = {
+  // Core state honesty
+  "silent-failure": { nen: "enhancer", bonus: 1.5 },
+  "hardcoded-secret": { nen: "enhancer", bonus: 2.0 },
+  "exposed-config": { nen: "enhancer", bonus: 2.0 },
+  "unsafe-eval": { nen: "enhancer", bonus: 2.0 },
+  "cache-as-live": { nen: "conjurer", bonus: 1.2 },
+  "stale-oracle": { nen: "emitter", bonus: 1.5 },
+  "spot-price-as-fair": { nen: "emitter", bonus: 1.3 },
+  "unchecked-transfer": { nen: "enhancer", bonus: 1.8 },
+  "float-money": { nen: "conjurer", bonus: 1.5 },
+  "silent-revert": { nen: "transmuter", bonus: 1.2 },
+  "decision-without-why": { nen: "transmuter", bonus: 1.3 },
+  "performed-ignorance": { nen: "transmuter", bonus: 1.5 },
+  "trust-by-authority": { nen: "manipulator", bonus: 1.4 },
+  // API protocol
+  "api-status-lie": { nen: "transmuter", bonus: 1.6 },
+  "api-missing-versioning": { nen: "conjurer", bonus: 1.2 },
+  "api-error-without-shape": { nen: "transmuter", bonus: 1.2 },
+  "api-missing-rate-limit": { nen: "emitter", bonus: 1.3 },
+  "api-bare-fetch": { nen: "enhancer", bonus: 1.5 },
+  // Crypto & webhooks
+  "weak-crypto": { nen: "enhancer", bonus: 1.8 },
+  "static-aead-nonce": { nen: "enhancer", bonus: 1.3 },
+  "signature-fail-open": { nen: "enhancer", bonus: 2.0 },
+  "webhook-reencoded-body": { nen: "transmuter", bonus: 1.2 },
+  "signed-webhook-without-replay-guard": { nen: "emitter", bonus: 1.3 },
+  "password-auth": { nen: "enhancer", bonus: 2.0 },
+  // Wallet & DeFi
+  "wallet-key-egress": { nen: "enhancer", bonus: 2.0 },
+  "wallet-direct-request-signing": { nen: "manipulator", bonus: 1.6 },
+  "wallet-capability-unbounded": { nen: "manipulator", bonus: 1.5 },
+  "wallet-broadcast-auto-retry": { nen: "emitter", bonus: 1.4 },
+  "unlimited-token-approval": { nen: "manipulator", bonus: 1.5 },
+  // Network & web protocol
+  "insecure-protocol": { nen: "emitter", bonus: 1.6 },
+  "disabled-cert-verification": { nen: "conjurer", bonus: 2.0 },
+  "cors-wildcard": { nen: "manipulator", bonus: 1.6 },
+  "cookie-insecure": { nen: "manipulator", bonus: 1.5 },
+  "sql-injection": { nen: "emitter", bonus: 2.0 },
+  "protocol-surface": { nen: "emitter", bonus: 1.6 },
+  "dns-plaintext": { nen: "emitter", bonus: 1.3 },
+  // WiFi protocol
+  "wifi-protocol": { nen: "enhancer", bonus: 1.8 },
+  "wifi-protocol-flaws": { nen: "enhancer", bonus: 1.6 },
+  "weak-wifi-encryption": { nen: "enhancer", bonus: 1.8 },
+  "wpa2-krack": { nen: "enhancer", bonus: 1.6 },
+  "wifi-krack-vulnerable": { nen: "enhancer", bonus: 1.6 },
+  "wifi-deauth-accept": { nen: "manipulator", bonus: 1.6 },
+  "wifi-evil-twin": { nen: "conjurer", bonus: 1.6 },
+  "wifi-pmk-exposure": { nen: "enhancer", bonus: 2.0 },
+  // Bluetooth protocol
+  "bluetooth-protocol": { nen: "conjurer", bonus: 1.8 },
+  "bluetooth-protocol-flaws": { nen: "conjurer", bonus: 1.6 },
+  "bluetooth-paired-stranger": { nen: "manipulator", bonus: 1.4 },
 };
+
+function defaultNenForCheck(check) {
+  if (check.id.startsWith("lean-")) return "specialist";
+  if (check.principle === 1) return "conjurer";
+  if (check.principle === 2) return "enhancer";
+  if (check.principle === 3) return "transmuter";
+  if (check.principle === 4) return "emitter";
+  if (check.principle === 5) return "manipulator";
+  return "specialist";
+}
+
+function defaultBonusForConfidence(confidence) {
+  if (confidence === "high") return 2.0;
+  if (confidence === "medium-high") return 1.6;
+  return 1.3;
+}
+
+export const CHECK_NEN = Object.freeze(
+  Object.fromEntries(
+    CHECK_MANIFEST.map((check) => {
+      const override = NEN_OVERRIDES[check.id];
+      return [
+        check.id,
+        Object.freeze({
+          nen: override?.nen ?? defaultNenForCheck(check),
+          cs: check.principle,
+          severity: check.confidence,
+          bonus: override?.bonus ?? defaultBonusForConfidence(check.confidence),
+        }),
+      ];
+    }),
+  ),
+);
+
+export const TITLE_TO_CHECK = Object.freeze(
+  Object.fromEntries(CHECK_MANIFEST.map((check) => [check.title, check.id])),
+);
 
 const RANK_XP = { E: 50, D: 100, C: 200, B: 400, A: 800, S: 2000 };
 const RANK_AURA = { E: 10, D: 20, C: 40, B: 70, A: 120, S: 200 };
@@ -66,8 +143,8 @@ export function scanRepo(repoPath) {
   const localScanner = join(scriptDir, "whitehack.js");
   const scanner = existsSync(localScanner) ? process.execPath : "whitehack";
   const scannerArgs = existsSync(localScanner)
-    ? [localScanner, "scan", srcPath]
-    : ["scan", srcPath];
+    ? [localScanner, "scan", srcPath, "--json"]
+    : ["scan", srcPath, "--json"];
 
   let stdout, stderr, status;
   try {
@@ -98,7 +175,36 @@ export function scanRepo(repoPath) {
     }
   }
 
-  return parseWhitehackOutput(stdout);
+  return parseWhitehackJson(stdout);
+}
+
+export function parseWhitehackJson(output) {
+  let parsed;
+  try {
+    parsed = JSON.parse(output);
+  } catch (err) {
+    return {
+      _scannerBroken: true,
+      reason: `scanner emitted invalid JSON: ${err instanceof Error ? err.message : String(err)}`,
+      rawStdout: output,
+      rawStderr: "",
+    };
+  }
+  if (!parsed || parsed.document_type !== "whitehack-scan/v1" || parsed.complete !== true || !Array.isArray(parsed.findings)) {
+    return {
+      _scannerBroken: true,
+      reason: `scanner returned incomplete or unexpected result (${parsed?.status ?? "unknown"})`,
+      rawStdout: output,
+      rawStderr: "",
+    };
+  }
+  return parsed.findings.map((f) => ({
+    check_id: f.check,
+    file: f.file || "unknown",
+    line: f.line,
+    severity: f.confidence,
+    message: f.title || f.message || f.check,
+  }));
 }
 
 export function parseWhitehackOutput(output) {
@@ -140,27 +246,8 @@ export function parseWhitehackOutput(output) {
   return findings;
 }
 
-// Map human-readable check titles to check IDs
-const TITLE_TO_CHECK = {
-  "Read fails silently to a falsy default": "silent-failure",
-  "Cached value may be served as if live": "cache-as-live",
-  "User-affecting decision shown with no \"why\"": "decision-without-why",
-  "Price feed read without a staleness check": "stale-oracle",
-  "ERC-20 transfer result ignored": "unchecked-transfer",
-  "Spot reserves/balance used as a fair price": "spot-price-as-fair",
-  "Failure reverts with no stated reason": "silent-revert",
-  "Currency handled as a floating-point number": "float-money",
-  "Hardcoded secret in source": "hardcoded-secret",
-  "Config file contains embedded credentials": "exposed-config",
-  "Unsafe eval of dynamic string": "unsafe-eval",
-  "AEAD encryption appears to reuse a static nonce or IV": "static-aead-nonce",
-  "Signature verification can fail open": "signature-fail-open",
-  "Webhook verifier appears to receive re-encoded JSON": "webhook-reencoded-body",
-  "Signed webhook has no visible replay or duplicate guard": "signed-webhook-without-replay-guard",
-};
-
 function titleToCheckId(title) {
-  // Try exact match first
+  // Try exact match first against CHECK_MANIFEST titles
   for (const [knownTitle, id] of Object.entries(TITLE_TO_CHECK)) {
     if (title === knownTitle || title.startsWith(knownTitle)) return id;
   }
@@ -170,7 +257,7 @@ function titleToCheckId(title) {
 
 // ── CLASSIFY ──
 
-function classifyFindings(findings) {
+export function classifyFindings(findings) {
   const byNen = {};
   const byCs = {};
   const checkCounts = {};

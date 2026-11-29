@@ -17,6 +17,8 @@ import os
 from pathlib import Path
 from datetime import datetime, timezone
 
+from ollama_loopback import LoopbackEndpointError, build_local_ollama_env
+
 WHITEHACK_ROOT = Path(__file__).resolve().parent.parent
 REPORTS_DIR = WHITEHACK_ROOT / "reports"
 REPORTS_DIR.mkdir(exist_ok=True)
@@ -100,16 +102,20 @@ Truth is. Good reports protect users. ∞"""
 
 
 def run_qwythos(prompt, timeout=600):
-    """Run Qwythos model via ollama."""
+    """Run Qwythos model via locally verified loopback ollama."""
     try:
+        env = build_local_ollama_env()
         result = subprocess.run(
             ["ollama", "run", QWYTHOS_MODEL],
             input=prompt,
             capture_output=True,
             text=True,
-            timeout=timeout
+            timeout=timeout,
+            env=env,
         )
         return result.stdout.strip() if result.stdout else result.stderr.strip()
+    except LoopbackEndpointError as exc:
+        return f"ERROR: {exc}"
     except subprocess.TimeoutExpired:
         return "ERROR: Qwythos timed out"
     except FileNotFoundError:
