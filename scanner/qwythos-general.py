@@ -16,6 +16,8 @@ import json
 from pathlib import Path
 from datetime import datetime
 
+from ollama_loopback import LoopbackEndpointError, build_local_ollama_env
+
 QWYTHOS_MODEL = "qwythos:latest"
 REPORTS = Path(__file__).resolve().parent.parent / "reports"
 REPORTS.mkdir(exist_ok=True)
@@ -67,13 +69,20 @@ def detect_language(filepath):
     }.get(ext, 'Unknown')
 
 def run_qwythos(prompt, timeout=240):
-    """Run Qwythos via Ollama."""
+    """Run Qwythos via locally verified loopback Ollama (prompt over stdin, never argv)."""
     try:
+        env = build_local_ollama_env()
         result = subprocess.run(
-            ["ollama", "run", QWYTHOS_MODEL, prompt],
-            capture_output=True, text=True, timeout=timeout
+            ["ollama", "run", QWYTHOS_MODEL],
+            input=prompt,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=env,
         )
         return result.stdout.strip()
+    except LoopbackEndpointError as e:
+        return f"[Error: {e}]"
     except subprocess.TimeoutExpired:
         return "[Timeout — Qwythos took too long. Try a smaller file.]"
     except Exception as e:

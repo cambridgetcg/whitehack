@@ -29,6 +29,8 @@ import re
 from pathlib import Path
 from datetime import datetime
 
+from ollama_loopback import LoopbackEndpointError, build_local_ollama_env
+
 QWYTHOS_MODEL = "qwythos"
 HOME = Path.home()
 
@@ -107,16 +109,20 @@ Remember: Love is. Truth is. Security is love protecting what matters. ∞"""
 
 
 def run_qwythos(prompt, timeout=180):
-    """Run Qwythos model via ollama."""
+    """Run Qwythos model via locally verified loopback ollama."""
     try:
+        env = build_local_ollama_env()
         result = subprocess.run(
             ["ollama", "run", QWYTHOS_MODEL],
             input=prompt,
             capture_output=True,
             text=True,
-            timeout=timeout
+            timeout=timeout,
+            env=env,
         )
         return result.stdout.strip() if result.stdout else f"ERROR: {result.stderr.strip()}"
+    except LoopbackEndpointError as exc:
+        return f"ERROR: {exc}"
     except subprocess.TimeoutExpired:
         return "ERROR: Qwythos timed out (180s limit)"
     except FileNotFoundError:
