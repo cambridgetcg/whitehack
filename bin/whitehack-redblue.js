@@ -126,23 +126,18 @@ function execSafe(binary, args, options = {}) {
 
 export function parseLeanAxiomsOutput(output) {
   const results = []
-  for (const rawLine of output.split('\n')) {
-    const line = rawLine.trim()
-    const withAxioms = line.match(/^'([^']+)'\s+depends on axioms:\s*\[([^\]]*)\]$/)
-    if (withAxioms) {
-      const symbol = withAxioms[1]
-      const axioms = withAxioms[2]
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .sort()
-      results.push({ symbol, axioms })
-      continue
-    }
-    const noAxioms = line.match(/^'([^']+)'\s+does not depend on any axioms$/)
-    if (noAxioms) {
-      results.push({ symbol: noAxioms[1], axioms: [] })
-    }
+  const re = /^'([^']+)'\s+(?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)/gm
+  let match
+  while ((match = re.exec(output)) !== null) {
+    const symbol = match[1]
+    const axioms = match[2] !== undefined
+      ? match[2]
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .sort()
+      : []
+    results.push({ symbol, axioms })
   }
   return results
 }

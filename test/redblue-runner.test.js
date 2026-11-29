@@ -16,15 +16,17 @@ import { loadWitnessBundle, parseLeanAxiomsOutput, runRedBlue } from '../bin/whi
 const LAB_CONTRACTS = fileURLToPath(new URL('../lab/contracts', import.meta.url))
 const LAB_LEAN = fileURLToPath(new URL('../lab/lean', import.meta.url))
 
-test('parseLeanAxiomsOutput parses standard, zero-axiom, and sorryAx lines accurately', () => {
+test('parseLeanAxiomsOutput parses standard, zero-axiom, multiline, and sorryAx lines accurately', () => {
   const sample = [
     "'WhitehackLab.BankSolvency.fixedBank_solvency_preserved' depends on axioms: [Quot.sound, propext]",
     "'WhitehackLab.Pure.id_eq' does not depend on any axioms",
+    "'WhitehackLab.LongSymbol.multiline_axiom_list' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]",
     "'WhitehackLab.Broken.cheat' depends on axioms: [sorryAx]",
   ].join('\n')
   assert.deepEqual(parseLeanAxiomsOutput(sample), [
     { symbol: 'WhitehackLab.BankSolvency.fixedBank_solvency_preserved', axioms: ['Quot.sound', 'propext'] },
     { symbol: 'WhitehackLab.Pure.id_eq', axioms: [] },
+    { symbol: 'WhitehackLab.LongSymbol.multiline_axiom_list', axioms: ['Classical.choice', 'Quot.sound', 'propext'] },
     { symbol: 'WhitehackLab.Broken.cheat', axioms: ['sorryAx'] },
   ])
 })
