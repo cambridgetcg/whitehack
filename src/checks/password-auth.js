@@ -13,15 +13,16 @@
 
 import { SENSITIVE_SNIPPET } from '../redaction.js'
 
-const HARDCODED_PASSWORD=/(?:password|passwd|pwd)\s*[:=]\s*['"][^'"]{4,}['"]/i
-const PASSWORD_IN_URL=/(?:password|passwd|pwd|token|secret|api.?key)=[^&\s"']{8,}/i
-const MD5_PASSWORD=/(?:md5|MD5)\s*\(\s*(?:password|pwd|passwd)/i
-const SHA1_PASSWORD=/(?:sha1|SHA-?1)\s*\(\s*(?:password|pwd|passwd)/i
-const NO_SALT=/(?:hash|bcrypt|scrypt|argon2)\s*\(\s*(?:password|pwd)\s*,\s*(?:\d+|salt)\s*\)/i
-const PLAINTEXT_PASSWORD_FIELD=/(?:type\s*[:=]\s*['"]?(?:text|password)['"]?|storePassword|savePassword|password\s*[:=]\s*['"][^'"]+['"])/i
-const SESSION_IN_URL=/(?:session|sid|sessionid)=[a-zA-Z0-9]{16,}/i
-const JWT_NONE_ALG=/(?:alg\s*[:=]\s*['"]?none['"]?|algorithm.*none)/i
-const NO_HTTPS=/(?:http:\/\/[^\/]*\.(?:api|auth|login|signin|account|admin|dashboard))/i
+const HARDCODED_PASSWORD = /(?:password|passwd|pwd)\s*[:=]\s*['"][^'"]{4,}['"]/i
+const PASSWORD_IN_URL = /(?:password|passwd|pwd|token|secret|api.?key)=[^&\s"']{8,}/i
+const MD5_PASSWORD = /(?:md5|MD5)\s*\(\s*(?:password|pwd|passwd)/i
+const SHA1_PASSWORD = /(?:sha1|SHA-?1)\s*\(\s*(?:password|pwd|passwd)/i
+const JWT_NONE_ALG = /(?:alg\s*[:=]\s*['"]?none['"]?|algorithm.*none)/i
+const SESSION_IN_URL = /(?:session|sid|sessionid)=[a-zA-Z0-9]{16,}/i
+const NO_HTTPS = /(?:http:\/\/[^/]*\.(?:api|auth|login|signin|account|admin|dashboard))/i
+const SSH_PASSWORD_AUTH_YES = /^\s*(?:PasswordAuthentication|KbdInteractiveAuthentication|ChallengeResponseAuthentication)\s+yes\b/i
+const SSH_PERMIT_ROOT_YES = /^\s*PermitRootLogin\s+yes\b/i
+const SSH_EMPTY_PASSWORDS_YES = /^\s*PermitEmptyPasswords\s+yes\b/i
 
 export const passwordAuth = {
   id: 'password-auth',
@@ -29,14 +30,44 @@ export const passwordAuth = {
   confidence: 'high',
   doctrine: 'substrate-honesty',
   principle: 2,
-  langs: ['js'],
+  langs: ['js', 'wifi-config'],
   redactSnippet: true,
-  detect(content, lines) {
+  detect(content, lines, { lang } = {}) {
     const hits = []
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i]
       // Skip comments, examples, placeholders
       if (/^\s*(\/\/|\/\*|\*|#|--)/.test(line)) continue
+
+      // SSH daemon configuration password / root-login weakening (.conf/.cfg)
+      if (lang === 'wifi-config') {
+        if (SSH_PASSWORD_AUTH_YES.test(line)) {
+          hits.push({
+            line: i + 1,
+            message: 'SSH password/keyboard-interactive authentication enabled — disable password login and enforce Ed25519 keys only',
+            snippet: SENSITIVE_SNIPPET,
+          })
+          continue
+        }
+        if (SSH_PERMIT_ROOT_YES.test(line)) {
+          hits.push({
+            line: i + 1,
+            message: 'SSH PermitRootLogin yes — direct root SSH login enabled. Set PermitRootLogin no',
+            snippet: SENSITIVE_SNIPPET,
+          })
+          continue
+        }
+        if (SSH_EMPTY_PASSWORDS_YES.test(line)) {
+          hits.push({
+            line: i + 1,
+            message: 'SSH PermitEmptyPasswords yes — allows empty password authentication. Set PermitEmptyPasswords no',
+            snippet: SENSITIVE_SNIPPET,
+          })
+          continue
+        }
+        continue
+      }
+
       if (/example|placeholder|your_|xxx|CHANGE|REPLACE|dummy|test|mock/i.test(line)) continue
 
       // Hardcoded password
