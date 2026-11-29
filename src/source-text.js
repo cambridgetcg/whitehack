@@ -15,16 +15,27 @@ function mask(count) {
 
 function syntaxFor(language) {
   if (!language) {
-    return { blockComments: true, slashComments: true, hashComments: true, tripleQuotes: true, templates: true }
+    return {
+      blockComments: true,
+      slashComments: true,
+      hashComments: true,
+      leanComments: false,
+      tripleQuotes: true,
+      templates: true,
+      singleQuotes: true,
+    }
   }
-  const slashLanguage = ['js', 'sol', 'rs', 'c', 'go', 'java', 'swift'].includes(language)
+  const slashLanguage = ['js', 'sol', 'cvl', 'rs', 'c', 'go', 'java', 'swift'].includes(language)
   const hashLanguage = ['py', 'yaml', 'env', 'wifi-config'].includes(language)
+  const leanLanguage = language === 'lean'
   return {
     blockComments: slashLanguage,
     slashComments: slashLanguage,
     hashComments: hashLanguage,
+    leanComments: leanLanguage,
     tripleQuotes: language === 'py',
     templates: language === 'js',
+    singleQuotes: !leanLanguage,
   }
 }
 
@@ -37,6 +48,21 @@ function lexLine(line, state, { maskStrings, language }) {
   for (let i = 0; i < line.length; i++) {
     const char = line[i]
     const next = line[i + 1]
+
+    if (state.leanBlockDepth > 0) {
+      if (char === '/' && next === '-') {
+        state.leanBlockDepth += 1
+        out += mask(2)
+        i++
+      } else if (char === '-' && next === '/') {
+        state.leanBlockDepth -= 1
+        out += mask(2)
+        i++
+      } else {
+        out += ' '
+      }
+      continue
+    }
 
     if (state.blockComment) {
       if (char === '*' && next === '/') {
@@ -77,6 +103,16 @@ function lexLine(line, state, { maskStrings, language }) {
       continue
     }
 
+    if (syntax.leanComments && char === '/' && next === '-') {
+      state.leanBlockDepth += 1
+      out += mask(2)
+      i++
+      continue
+    }
+    if (syntax.leanComments && char === '-' && next === '-') {
+      out += mask(line.length - i)
+      break
+    }
     if (syntax.blockComments && char === '/' && next === '*') {
       state.blockComment = true
       out += mask(2)
@@ -103,7 +139,7 @@ function lexLine(line, state, { maskStrings, language }) {
       out += ' '
       continue
     }
-    if (char === '"' || char === "'") {
+    if (char === '"' || (syntax.singleQuotes && char === "'")) {
       quote = char
       out += maskStrings ? ' ' : char
       continue
@@ -116,12 +152,12 @@ function lexLine(line, state, { maskStrings, language }) {
 export function executableLine(line, { maskStrings = false, language } = {}) {
   return lexLine(
     line,
-    { blockComment: false, multilineQuote: null },
+    { blockComment: false, leanBlockDepth: 0, multilineQuote: null },
     { maskStrings, language },
   ).text
 }
 
 export function executableLines(lines, { maskStrings = false, language } = {}) {
-  const state = { blockComment: false, multilineQuote: null }
+  const state = { blockComment: false, leanBlockDepth: 0, multilineQuote: null }
   return lines.map((line) => lexLine(line, state, { maskStrings, language }).text)
 }

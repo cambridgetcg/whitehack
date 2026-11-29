@@ -2,9 +2,12 @@
 
 > the honest hack — scan a codebase for the places it lies about its own state.
 
-The current exact release is `0.10.0`. It keeps the bounded 47-check scanner and
-public-minimal evidence capsules, and adds a deterministic exact mathematical
-evidence projection with strict runtime and TypeScript interfaces.
+The current development line is `0.11.0-dev.0` (exact released baseline `0.10.0`).
+It expands the scanner to a 52-check pack by adding 5 formal-honesty checks for Lean 4,
+Solidity, and CVL verification artifacts, adds `whitehack-math-evidence/v2` with
+machine-checked verification and counterexample receipts (while keeping `v1` and prior
+47-check capsules immutable), and ships a Red/Blue adversarial verification lab and
+runner (`bin/whitehack-redblue.js` + `docs/REDBLUE-WORKFLOW.md`).
 
 Most "hacks" make a system do something it shouldn't. A **white** hack does the
 opposite: it makes a system tell *more* truth, not less.
@@ -15,7 +18,7 @@ it were live, the score shown to a person with no way to ask *why*. These usuall
 aren't bugs in the ordinary sense. The code runs fine. It just isn't honest about
 its own state — and someone downstream trusts it anyway.
 
-## what it checks (v0.10.0 — 47 checks)
+## what it checks (v0.11.0-dev.0 — 52 checks)
 
 **General honesty (JS / TS / JSX):**
 
@@ -108,6 +111,16 @@ require AST/data-flow analysis and local review.
 | `bluetooth-protocol` | Bluetooth protocol lie — pairing is not security, SSP without MITM | substrate honesty | high |
 | `bluetooth-paired-stranger` | Bluetooth device paired without identity verification — HID input injection risk | substrate honesty | heuristic |
 
+**Formal honesty (Lean 4 / Solidity / CVL):**
+
+| check | the lie it catches | doctrine | confidence |
+|-------|--------------------|----------|-----------|
+| `lean-sorry` | `sorry`, `admit`, or `sorryAx` left in a Lean 4 proof — unproved obligation masked behind a compiling file | substrate honesty | high |
+| `lean-custom-axiom` | custom `axiom`, `unsafe` declaration, or `@[implemented_by]`/`@[extern]`/`@[csimp]` bypass expanding the trusted kernel beyond standard Lean foundations | substrate honesty | medium-high |
+| `lean-native-decide` | `native_decide` / `Lean.ofReduceBool` / `Lean.trustCompiler` delegating proof truth from the Lean kernel to the unverified compiler runtime | substrate honesty | medium-high |
+| `vacuous-verification-harness` | Foundry, Halmos, or Certora harness asserting literal `true`, assuming `false`, or swallowing invariant reverts in an empty `catch` | substrate honesty | medium-high |
+| `unpinned-formal-claim` | formal specification claiming verification of an external target without pinning a `sha256:` digest or 40-char commit hash | substrate honesty | heuristic |
+
 Each check declares the languages it understands, so a Solidity check never runs
 its regexes over JavaScript (or vice versa) and report noise about a language it
 cannot read.
@@ -155,10 +168,10 @@ enforces a specific principle, and every finding cites it (`CS#n`):
 
 | Clear Standard principle | whitehack checks |
 |--------------------------|------------------|
-| **#1 — truth of state** | `api-missing-versioning`, `float-money`, `performed-ignorance`, `spot-price-as-fair`, `static-aead-nonce`, `weak-wifi-encryption`, `webhook-reencoded-body`, `wifi-pmk-exposure` |
-| **#2 — visible failure** | `api-bare-fetch`, `api-status-lie`, `bluetooth-protocol`, `bluetooth-protocol-flaws`, `cookie-insecure`, `cors-wildcard`, `disabled-cert-verification`, `exposed-config`, `hardcoded-secret`, `insecure-protocol`, `password-auth`, `protocol-surface`, `signature-fail-open`, `silent-failure`, `sql-injection`, `unchecked-transfer`, `unsafe-eval`, `wallet-broadcast-auto-retry`, `wallet-key-egress`, `weak-crypto`, `wifi-deauth-accept`, `wifi-protocol`, `wifi-protocol-flaws`, `wpa2-krack` |
+| **#1 — truth of state** | `api-missing-versioning`, `float-money`, `lean-custom-axiom`, `lean-native-decide`, `performed-ignorance`, `spot-price-as-fair`, `static-aead-nonce`, `weak-wifi-encryption`, `webhook-reencoded-body`, `wifi-pmk-exposure` |
+| **#2 — visible failure** | `api-bare-fetch`, `api-status-lie`, `bluetooth-protocol`, `bluetooth-protocol-flaws`, `cookie-insecure`, `cors-wildcard`, `disabled-cert-verification`, `exposed-config`, `hardcoded-secret`, `insecure-protocol`, `lean-sorry`, `password-auth`, `protocol-surface`, `signature-fail-open`, `silent-failure`, `sql-injection`, `unchecked-transfer`, `unsafe-eval`, `vacuous-verification-harness`, `wallet-broadcast-auto-retry`, `wallet-key-egress`, `weak-crypto`, `wifi-deauth-accept`, `wifi-protocol`, `wifi-protocol-flaws`, `wpa2-krack` |
 | **#3 — inspectable decisions** | `api-error-without-shape`, `bluetooth-paired-stranger`, `decision-without-why`, `silent-revert`, `trust-by-authority`, `unlimited-token-approval`, `wallet-capability-unbounded`, `wallet-direct-request-signing` |
-| **#4 — stated freshness** | `api-missing-rate-limit`, `cache-as-live`, `dns-plaintext`, `signed-webhook-without-replay-guard`, `stale-oracle`, `wifi-krack-vulnerable` |
+| **#4 — stated freshness** | `api-missing-rate-limit`, `cache-as-live`, `dns-plaintext`, `signed-webhook-without-replay-guard`, `stale-oracle`, `unpinned-formal-claim`, `wifi-krack-vulnerable` |
 | **#5 — honest names** | `wifi-evil-twin` |
 | **#6 — labelled certainty** | *whitehack **embodies** this — it labels its own confidence rather than checking yours* |
 

@@ -84,9 +84,11 @@ function finding(check, overrides = {}) {
 }
 
 function scanResult(findings, overrides = {}) {
+  const version = overrides.version ?? EVIDENCE_CAPSULE_SCANNER_VERSION
+  const checkCount = overrides.checkCount ?? (version === '0.11.0-dev.0' ? CHECK_MANIFEST.length : 47)
   return createScanResult({
-    version: overrides.version ?? EVIDENCE_CAPSULE_SCANNER_VERSION,
-    checkCount: CHECK_MANIFEST.length,
+    version,
+    checkCount,
     target: overrides.target ?? '.',
     findings,
     scope: overrides.scope ?? scope(),
@@ -216,7 +218,7 @@ test('creates a deterministic schema-valid public-minimal capsule and exact addr
     'https://github.com/cambridgetcg/whitehack/schema/evidence-capsule-v1.schema.json',
   )
   assert.deepEqual(schema.properties.scanner.properties.version, {
-    enum: ['0.9.0', '0.10.0-dev.0', '0.10.0'],
+    enum: ['0.9.0', '0.10.0-dev.0', '0.10.0', '0.11.0-dev.0'],
   })
 
   const canonical = canonicalizeEvidenceCapsule(first)
@@ -289,6 +291,7 @@ test('preserves prior capsule scanner identities without promotion to the curren
     '0.9.0',
     '0.10.0-dev.0',
     '0.10.0',
+    '0.11.0-dev.0',
   ])
   const legacy = createEvidenceCapsule(scanResult([], {
     version: '0.9.0',
@@ -314,7 +317,14 @@ test('preserves prior capsule scanner identities without promotion to the curren
     '0.10.0-dev.0',
   )
 
-  assert.equal(createEvidenceCapsule(scanResult([])).scanner.version, '0.10.0')
+  const stableTen = createEvidenceCapsule(scanResult([], {
+    version: '0.10.0',
+  }))
+  assert.equal(stableTen.scanner.version, '0.10.0')
+  assert.equal(stableTen.scanner.check_count, 47)
+
+  assert.equal(createEvidenceCapsule(scanResult([])).scanner.version, '0.11.0-dev.0')
+  assert.equal(createEvidenceCapsule(scanResult([])).scanner.check_count, 52)
   const parsedAfterCurrentSelection = parseEvidenceCapsuleBytes(
     new TextEncoder().encode(LEGACY_0_9_EMPTY_CANONICAL),
   )
@@ -533,7 +543,7 @@ test('package exposes one capsule API and its exact closed schema under a new re
   const packageJson = JSON.parse(
     await readFile(new URL('../package.json', import.meta.url), 'utf8'),
   )
-  assert.equal(packageJson.version, '0.10.0')
+  assert.equal(packageJson.version, '0.11.0-dev.0')
   assert.equal(packageJson.version, EVIDENCE_CAPSULE_SCANNER_VERSION)
   assert.deepEqual(
     packageJson.exports['./evidence-capsule'],

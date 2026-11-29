@@ -12,6 +12,8 @@ import {
 } from '@agenttool/whitehack-scan/evidence-capsule'
 import mathSchema from '@agenttool/whitehack-scan/math-evidence-schema.json' with { type: 'json' }
 import * as mathApi from '@agenttool/whitehack-scan/math-evidence'
+import mathV2Schema from '@agenttool/whitehack-scan/math-evidence-v2-schema.json' with { type: 'json' }
+import * as mathV2Api from '@agenttool/whitehack-scan/math-evidence-v2'
 import {
   MATH_EVIDENCE_AXES,
   addressMathEvidence,
@@ -20,6 +22,13 @@ import {
   parseMathEvidenceBytes,
   type MathEvidenceAxesInput,
 } from '@agenttool/whitehack-scan/math-evidence'
+import {
+  addressMathEvidenceV2,
+  createMathEvidenceV2,
+  encodeMathEvidenceV2,
+  parseMathEvidenceV2Bytes,
+  type VerificationReceipt,
+} from '@agenttool/whitehack-scan/math-evidence-v2'
 import packageJson from '@agenttool/whitehack-scan/package.json' with { type: 'json' }
 import * as reportApi from '@agenttool/whitehack-scan/report'
 import { VERSION, report } from '@agenttool/whitehack-scan/report'
@@ -99,6 +108,20 @@ type _MathValuesExact = AssertTrue<Equal<keyof typeof mathApi,
   | 'encodeMathEvidence'
   | 'parseMathEvidenceBytes'
 >>
+type _MathV2ValuesExact = AssertTrue<Equal<keyof typeof mathV2Api,
+  | 'EPISTEMIC_TIERS'
+  | 'MATH_EVIDENCE_V2_ADDRESS_ALGORITHM'
+  | 'MATH_EVIDENCE_V2_AXES'
+  | 'MATH_EVIDENCE_V2_DOCUMENT_TYPE'
+  | 'MATH_EVIDENCE_V2_MEDIA_TYPE'
+  | 'MAX_MATH_EVIDENCE_V2_BYTES'
+  | 'STANDARD_LEAN_AXIOMS'
+  | 'addressMathEvidenceV2'
+  | 'canonicalizeMathEvidenceV2'
+  | 'createMathEvidenceV2'
+  | 'encodeMathEvidenceV2'
+  | 'parseMathEvidenceV2Bytes'
+>>
 type _ReportValuesExact = AssertTrue<Equal<keyof typeof reportApi, 'VERSION' | 'report'>>
 type _ResultValuesExact = AssertTrue<Equal<keyof typeof resultApi,
   | 'RESULT_DOCUMENT_TYPE'
@@ -171,7 +194,7 @@ const capsule: EvidenceCapsule = createEvidenceCapsule(complete)
 const capsuleBytes: Uint8Array = encodeEvidenceCapsule(capsule)
 const parsedCapsule: EvidenceCapsule = parseEvidenceCapsuleBytes(capsuleBytes)
 const capsuleAddress: `sha256:${string}` = addressEvidenceCapsule(parsedCapsule)
-const supportedVersions: readonly ['0.9.0', '0.10.0-dev.0', '0.10.0'] =
+const supportedVersions: readonly ['0.9.0', '0.10.0-dev.0', '0.10.0', '0.11.0-dev.0'] =
   EVIDENCE_CAPSULE_SUPPORTED_SCANNER_VERSIONS
 
 const emptyAxis = {
@@ -213,6 +236,30 @@ const mathEvidence = createMathEvidence({ capsule, axes: mathAxes })
 const mathBytes: Uint8Array = encodeMathEvidence(mathEvidence)
 const parsedMath = parseMathEvidenceBytes(mathBytes)
 const mathAddress: `sha256:${string}` = addressMathEvidence(parsedMath)
+const sampleReceipt: VerificationReceipt = {
+  id: 'urn:receipt:lean:1',
+  axis: 'observation',
+  polarity: 'support',
+  epistemic_tier: 'kernel-checked',
+  verdict: 'proved-in-kernel',
+  checker: { engine: 'lean4-kernel', version: '4.36.0', independent_checkers: [] },
+  claim_symbol: 'Example.theorem',
+  target_digest: `sha256:${'a'.repeat(64)}`,
+  spec_digest: `sha256:${'b'.repeat(64)}`,
+  witness_digest: null,
+  axioms: ['propext'],
+  sorry_free: true,
+  bound: null,
+  spec_review: 'human-reviewed',
+}
+const mathV2 = createMathEvidenceV2({
+  capsule,
+  axes: mathAxes,
+  verification_receipts: [sampleReceipt],
+})
+const mathV2Bytes: Uint8Array = encodeMathEvidenceV2(mathV2)
+const parsedMathV2 = parseMathEvidenceV2Bytes(mathV2Bytes)
+const mathV2Address: `sha256:${string}` = addressMathEvidenceV2(parsedMathV2)
 const axesTuple: readonly [
   'observation', 'hypothesis', 'reproduction', 'impact', 'provenance', 'authorization',
 ] = MATH_EVIDENCE_AXES
@@ -266,12 +313,15 @@ void [
   capsuleAddress,
   supportedVersions,
   mathAddress,
+  mathV2Address,
+  parsedMathV2,
   axesTuple,
   understandingType,
   reportVersion,
   reportExit,
   capsuleSchema,
   mathSchema,
+  mathV2Schema,
   scanSchema,
   understandingSchema,
   packageJson,

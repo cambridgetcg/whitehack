@@ -72,7 +72,7 @@ function finding(check, line = 1) {
 function capsule() {
   return createEvidenceCapsule(createScanResult({
     version: '0.9.0',
-    checkCount: CHECK_MANIFEST.length,
+    checkCount: 47,
     target: '/private/target',
     findings: [finding('unsafe-eval', 9), finding('cache-as-live', 5), finding('unsafe-eval', 2)],
     scope: scope(),
@@ -541,7 +541,7 @@ test('package exposes typed math API and closed schema without changing 0.9 caps
   const packageJson = JSON.parse(
     await readFile(new URL('../package.json', import.meta.url), 'utf8'),
   )
-  assert.equal(packageJson.version, '0.10.0')
+  assert.equal(packageJson.version, '0.11.0-dev.0')
   assert.equal(packageJson.types, './src/scan.d.ts')
   assert.deepEqual(packageJson.exports['./math-evidence'], {
     types: './src/math-evidence.d.ts',

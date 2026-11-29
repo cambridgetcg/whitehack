@@ -36,6 +36,11 @@ const CHECK_NEN = {
   "signature-fail-open": { nen: "enhancer",  cs: 2, severity: "medium-high", bonus: 2.0 },
   "webhook-reencoded-body": { nen: "transmuter", cs: 1, severity: "heuristic", bonus: 1.2 },
   "signed-webhook-without-replay-guard": { nen: "emitter", cs: 4, severity: "heuristic", bonus: 1.3 },
+  "lean-sorry": { nen: "specialist", cs: 2, severity: "high", bonus: 2.0 },
+  "lean-custom-axiom": { nen: "specialist", cs: 1, severity: "medium-high", bonus: 1.8 },
+  "lean-native-decide": { nen: "specialist", cs: 1, severity: "medium-high", bonus: 1.8 },
+  "vacuous-verification-harness": { nen: "enhancer", cs: 2, severity: "medium-high", bonus: 1.8 },
+  "unpinned-formal-claim": { nen: "emitter", cs: 4, severity: "heuristic", bonus: 1.3 },
 };
 
 const RANK_XP = { E: 50, D: 100, C: 200, B: 400, A: 800, S: 2000 };
@@ -157,6 +162,11 @@ const TITLE_TO_CHECK = {
   "Signature verification can fail open": "signature-fail-open",
   "Webhook verifier appears to receive re-encoded JSON": "webhook-reencoded-body",
   "Signed webhook has no visible replay or duplicate guard": "signed-webhook-without-replay-guard",
+  "Lean proof leaves an unproved sorry or admit hole": "lean-sorry",
+  "Lean proof introduces a custom axiom or unsafe bypass": "lean-custom-axiom",
+  "Lean proof trusts compiler runtime via native_decide": "lean-native-decide",
+  "Verification harness asserts a vacuous truth or swallows failure": "vacuous-verification-harness",
+  "Formal specification claims target verification without pinning target digest": "unpinned-formal-claim",
 };
 
 function titleToCheckId(title) {

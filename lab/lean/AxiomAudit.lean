@@ -1,0 +1,13 @@
+import WhitehackLab
+
+-- Independent axiom-footprint audit printed by Lean's kernel during gatekeeper replay.
+#print axioms WhitehackLab.BankSolvency.depositVictim_preserves_solvency
+#print axioms WhitehackLab.BankSolvency.depositAttacker_preserves_solvency
+#print axioms WhitehackLab.BankSolvency.fixedBank_solvency_preserved
+#print axioms WhitehackLab.BankSolvency.vulnerableBank_solvency_falsified
+#print axioms WhitehackLab.KingdomWalls.law_of_sight_no_inward_read
+#print axioms WhitehackLab.KingdomWalls.spawn_chain_strictly_outward
+#print axioms WhitehackLab.KingdomWalls.spawned_descendant_cannot_read_ancestor
+#print axioms WhitehackLab.KingdomWalls.peace_halt_wall1_recovery_exists
+#print axioms WhitehackLab.EvidenceTopology.non_assessed_always_neither
+#print axioms WhitehackLab.EvidenceTopology.conflict_always_visible

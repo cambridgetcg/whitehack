@@ -1,6 +1,8 @@
 export type WhitehackLanguage =
   | 'js'
   | 'sol'
+  | 'lean'
+  | 'cvl'
   | 'json'
   | 'yaml'
   | 'py'
@@ -22,11 +24,13 @@ export type WhitehackLanguageAlias =
   | 'h'
   | 'javascript'
   | 'jsx'
+  | 'lean4'
   | 'mjs'
   | 'node'
   | 'python'
   | 'rust'
   | 'solidity'
+  | 'spec'
   | 'toml'
   | 'ts'
   | 'tsx'
@@ -85,6 +89,11 @@ export type WhitehackCheckId =
   | 'wallet-capability-unbounded'
   | 'wallet-broadcast-auto-retry'
   | 'unlimited-token-approval'
+  | 'lean-sorry'
+  | 'lean-custom-axiom'
+  | 'lean-native-decide'
+  | 'vacuous-verification-harness'
+  | 'unpinned-formal-claim'
 
 export interface WhitehackFinding {
   readonly file: string
