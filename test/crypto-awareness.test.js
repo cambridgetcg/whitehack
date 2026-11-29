@@ -41,6 +41,9 @@ const EXPECTED_CHECK_IDS = [
   'float-money',
   'hardcoded-secret',
   'insecure-protocol',
+  'lean-custom-axiom',
+  'lean-native-decide',
+  'lean-sorry',
   'password-auth',
   'performed-ignorance',
   'protocol-surface',
@@ -55,7 +58,9 @@ const EXPECTED_CHECK_IDS = [
   'trust-by-authority',
   'unchecked-transfer',
   'unlimited-token-approval',
+  'unpinned-formal-claim',
   'unsafe-eval',
+  'vacuous-verification-harness',
   'wallet-broadcast-auto-retry',
   'wallet-capability-unbounded',
   'wallet-direct-request-signing',
@@ -100,10 +105,10 @@ function assertNoHits(check, cases, lang) {
   }
 }
 
-test('registers exactly the unique 47-check pack', () => {
+test('registers exactly the unique 52-check pack', () => {
   const ids = CHECKS.map((check) => check.id)
-  assert.equal(ids.length, 47)
-  assert.equal(new Set(ids).size, 47)
+  assert.equal(ids.length, 52)
+  assert.equal(new Set(ids).size, 52)
   assert.deepEqual([...ids].sort(), EXPECTED_CHECK_IDS)
   for (const check of CHECKS) {
     assert.match(check.id, /^[a-z][a-z0-9-]{0,63}$/)
@@ -126,9 +131,9 @@ test('CLI help and version are successful introspection commands', () => {
   const cli = fileURLToPath(new URL('../bin/whitehack.js', import.meta.url))
   const version = execFileSync(process.execPath, [cli, '--version'], { encoding: 'utf8' })
   const help = execFileSync(process.execPath, [cli, '--help'], { encoding: 'utf8' })
-  assert.equal(version.trim(), 'v0.10.0')
+  assert.equal(version.trim(), 'v0.11.0-dev.0')
   assert.match(help, /usage:/)
-  assert.match(help, /47|bounded crypto-awareness/i)
+  assert.match(help, /52|bounded crypto-awareness/i)
 })
 
 test('fails closed when the requested scan root does not exist', async () => {

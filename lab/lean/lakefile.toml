@@ -1,0 +1,6 @@
+name = "WhitehackLab"
+version = "0.1.0"
+defaultTargets = ["WhitehackLab"]
+
+[[lean_lib]]
+name = "WhitehackLab"

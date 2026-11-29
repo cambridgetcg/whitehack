@@ -76,6 +76,12 @@ const NEN_OVERRIDES = {
   "bluetooth-protocol": { nen: "conjurer", bonus: 1.8 },
   "bluetooth-protocol-flaws": { nen: "conjurer", bonus: 1.6 },
   "bluetooth-paired-stranger": { nen: "manipulator", bonus: 1.4 },
+  // Formal verification honesty
+  "lean-sorry": { nen: "specialist", bonus: 2.0 },
+  "lean-custom-axiom": { nen: "specialist", bonus: 1.8 },
+  "lean-native-decide": { nen: "specialist", bonus: 1.8 },
+  "vacuous-verification-harness": { nen: "enhancer", bonus: 1.8 },
+  "unpinned-formal-claim": { nen: "emitter", bonus: 1.3 },
 };
 
 function defaultNenForCheck(check) {

@@ -31,6 +31,11 @@ import { walletDirectRequestSigning } from './wallet-direct-request-signing.js'
 import { walletCapabilityUnbounded } from './wallet-capability-unbounded.js'
 import { walletBroadcastAutoRetry } from './wallet-broadcast-auto-retry.js'
 import { unlimitedTokenApproval } from './unlimited-token-approval.js'
+import { leanSorry } from './lean-sorry.js'
+import { leanCustomAxiom } from './lean-custom-axiom.js'
+import { leanNativeDecide } from './lean-native-decide.js'
+import { vacuousVerificationHarness } from './vacuous-verification-harness.js'
+import { unpinnedFormalClaim } from './unpinned-formal-claim.js'
 
 export default [
   wifiProtocolFlaws,
@@ -62,4 +67,9 @@ export default [
   walletCapabilityUnbounded,
   walletBroadcastAutoRetry,
   unlimitedTokenApproval,
+  leanSorry,
+  leanCustomAxiom,
+  leanNativeDecide,
+  vacuousVerificationHarness,
+  unpinnedFormalClaim,
 ]

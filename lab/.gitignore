@@ -1,3 +1,4 @@
 out/
 cache/
 lib/forge-std/.git
+lean/.lake/

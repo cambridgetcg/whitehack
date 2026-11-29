@@ -1,6 +1,6 @@
 {
   "name": "@agenttool/whitehack-scan",
-  "version": "0.10.0",
+  "version": "0.11.0-dev.0",
   "description": "The honest hack — scan a codebase (incl. Solidity & financial code) for the places it lies about its own state.",
   "type": "module",
   "main": "./src/scan.js",
@@ -22,6 +22,10 @@
       "types": "./src/math-evidence.d.ts",
       "default": "./src/math-evidence.js"
     },
+    "./math-evidence-v2": {
+      "types": "./src/math-evidence-v2.d.ts",
+      "default": "./src/math-evidence-v2.js"
+    },
     "./report": {
       "types": "./src/report.d.ts",
       "default": "./src/report.js"
@@ -36,6 +40,7 @@
     },
     "./evidence-capsule-schema.json": "./schema/evidence-capsule-v1.schema.json",
     "./math-evidence-schema.json": "./schema/math-evidence-v1.schema.json",
+    "./math-evidence-v2-schema.json": "./schema/math-evidence-v2.schema.json",
     "./schema.json": "./schema/scan-result-v1.schema.json",
     "./understanding-schema.json": "./schema/understanding-v1.schema.json",
     "./package.json": "./package.json"

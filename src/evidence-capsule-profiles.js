@@ -57,6 +57,17 @@ const V0_9_TUPLES = Object.freeze([
 const V0_10_DEV_TUPLES = Object.freeze([...V0_9_TUPLES])
 const V0_10_TUPLES = Object.freeze([...V0_9_TUPLES])
 
+// 0.11.0-dev.0 adds the 5-check formal-honesty pack (Lean 4 / Solidity / CVL)
+// while preserving the immutable 47-tuple profiles for 0.9.0 and 0.10.0.
+const V0_11_DEV_TUPLES = Object.freeze([
+  ...V0_10_TUPLES,
+  ['lean-sorry', 'high', 'substrate-honesty', 2],
+  ['lean-custom-axiom', 'medium-high', 'substrate-honesty', 1],
+  ['lean-native-decide', 'medium-high', 'substrate-honesty', 1],
+  ['vacuous-verification-harness', 'medium-high', 'substrate-honesty', 2],
+  ['unpinned-formal-claim', 'heuristic', 'substrate-honesty', 4],
+].map((tuple) => Object.freeze(tuple)))
+
 function profile(version, tuples) {
   return Object.freeze({
     version,
@@ -73,6 +84,7 @@ const PROFILES = Object.freeze({
   '0.9.0': profile('0.9.0', V0_9_TUPLES),
   '0.10.0-dev.0': profile('0.10.0-dev.0', V0_10_DEV_TUPLES),
   '0.10.0': profile('0.10.0', V0_10_TUPLES),
+  '0.11.0-dev.0': profile('0.11.0-dev.0', V0_11_DEV_TUPLES),
 })
 
 export function evidenceCapsuleScannerProfile(version) {

@@ -56,9 +56,26 @@
       "required": ["name", "version", "check_count"],
       "properties": {
         "name": { "const": "whitehack" },
-        "version": { "enum": ["0.9.0", "0.10.0-dev.0", "0.10.0"] },
-        "check_count": { "const": 47 }
-      }
+        "version": { "enum": ["0.9.0", "0.10.0-dev.0", "0.10.0", "0.11.0-dev.0"] },
+        "check_count": { "enum": [47, 52] }
+      },
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "required": ["version"],
+            "properties": { "version": { "const": "0.11.0-dev.0" } }
+          },
+          "then": {
+            "type": "object",
+            "properties": { "check_count": { "const": 52 } }
+          },
+          "else": {
+            "type": "object",
+            "properties": { "check_count": { "const": 47 } }
+          }
+        }
+      ]
     },
     "finding_groups": {
       "type": "array",
@@ -217,7 +234,12 @@
             "wallet-direct-request-signing",
             "wallet-capability-unbounded",
             "wallet-broadcast-auto-retry",
-            "unlimited-token-approval"
+            "unlimited-token-approval",
+            "lean-sorry",
+            "lean-custom-axiom",
+            "lean-native-decide",
+            "vacuous-verification-harness",
+            "unpinned-formal-claim"
           ]
         },
         "confidence": {
