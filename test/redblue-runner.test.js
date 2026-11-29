@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -144,6 +144,46 @@ test('loadWitnessBundle ingests go-test and bun-test probes into executable-witn
     assert.match(loaded.receipts[0].witness_digest, /^sha256:[0-9a-f]{64}$/)
     assert.equal(loaded.receipts[1].verdict, 'inconclusive')
     assert.equal(loaded.receipts[1].witness_digest, null)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('loadWitnessBundle ingests node-test, cargo-test, and qemu-harness bundles and skipGenerated skips oversized .pb.go', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'whitehack-multi-engine-'))
+  try {
+    const srcDir = join(dir, 'repo')
+    await mkdir(srcDir, { recursive: true })
+    await writeFile(join(srcDir, 'clean.go'), 'package x\nfunc Ok() int { return 1 }\n')
+    await writeFile(join(srcDir, 'query.pb.go'), 'package x\n' + '// generated\n'.repeat(10_500))
+
+    for (const engine of ['node-test', 'cargo-test', 'qemu-harness']) {
+      const bundlePath = join(dir, `${engine}.json`)
+      await writeFile(bundlePath, JSON.stringify({
+        engine,
+        version: '1.0.0',
+        probes: [{ id: 'P1', target: 'x.rs:1', falsified: false }],
+      }))
+      const loaded = loadWitnessBundle(bundlePath, `sha256:${'b'.repeat(64)}`, 'unreviewed')
+      assert.equal(loaded.engine, engine)
+      assert.equal(loaded.receipts.length, 1)
+    }
+
+    await assert.rejects(
+      () => runRedBlue({ target: srcDir, skipGenerated: false, specReview: 'unreviewed' }),
+      /line limit exceeded/i,
+    )
+
+    const bundlePath = join(dir, 'node-test.json')
+    const result = await runRedBlue({
+      target: srcDir,
+      witnessJson: bundlePath,
+      skipGenerated: true,
+      specReview: 'unreviewed',
+    })
+    assert.equal(result.scanned.scope.files_scanned, 1)
+    assert.equal(result.scanned.scope.excluded_paths, 1)
+    assert.equal(result.document.epistemic_summary.executable_witness_count, '1')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

@@ -394,3 +394,71 @@ test('accepts go-test and bun-test executable-witness receipts under Ajv2020 and
   const reparsed = parseMathEvidenceV2Bytes(encodeMathEvidenceV2(doc))
   assert.equal(addressMathEvidenceV2(reparsed), addressMathEvidenceV2(doc))
 })
+
+test('accepts node-test, cargo-test, and qemu-harness executable-witness receipts under Ajv2020', async () => {
+  const schema = JSON.parse(
+    await readFile(new URL('../schema/math-evidence-v2.schema.json', import.meta.url), 'utf8'),
+  )
+  const validate = new Ajv2020({ strict: true }).compile(schema)
+
+  const doc = createMathEvidenceV2({
+    capsule: capsule(),
+    axes: axes(),
+    verification_receipts: [
+      {
+        id: 'urn:whitehack:receipt:node-test:AR-1',
+        axis: 'reproduction',
+        polarity: 'refute',
+        epistemic_tier: 'executable-witness',
+        verdict: 'falsified-with-witness',
+        checker: { engine: 'node-test', version: '24.13.1', independent_checkers: [] },
+        claim_symbol: 'AgentRhythm.LineageBudgetBound',
+        target_digest: DIGEST_A,
+        spec_digest: DIGEST_B,
+        witness_digest: DIGEST_C,
+        axioms: [],
+        sorry_free: null,
+        bound: null,
+        spec_review: 'unreviewed',
+      },
+      {
+        id: 'urn:whitehack:receipt:cargo-test:OPAL-O4',
+        axis: 'observation',
+        polarity: 'support',
+        epistemic_tier: 'executable-witness',
+        verdict: 'inconclusive',
+        checker: { engine: 'cargo-test', version: 'rustc-1.99.0', independent_checkers: [] },
+        claim_symbol: 'Opal.ContextSwitch.SpEl0Isolation',
+        target_digest: DIGEST_A,
+        spec_digest: DIGEST_B,
+        witness_digest: null,
+        axioms: [],
+        sorry_free: null,
+        bound: null,
+        spec_review: 'unreviewed',
+      },
+      {
+        id: 'urn:whitehack:receipt:qemu-harness:OPAL-O1',
+        axis: 'reproduction',
+        polarity: 'refute',
+        epistemic_tier: 'executable-witness',
+        verdict: 'falsified-with-witness',
+        checker: { engine: 'qemu-harness', version: 'qemu-11.1.2', independent_checkers: [] },
+        claim_symbol: 'Opal.ExceptionDispatch.OopsFlagCleared',
+        target_digest: DIGEST_A,
+        spec_digest: DIGEST_B,
+        witness_digest: DIGEST_C,
+        axioms: [],
+        sorry_free: null,
+        bound: null,
+        spec_review: 'unreviewed',
+      },
+    ],
+  })
+
+  assert.equal(validate(doc), true, JSON.stringify(validate.errors))
+  assert.equal(doc.epistemic_summary.executable_witness_count, '3')
+  assert.equal(doc.epistemic_summary.falsified_count, '2')
+  const reparsed = parseMathEvidenceV2Bytes(encodeMathEvidenceV2(doc))
+  assert.equal(addressMathEvidenceV2(reparsed), addressMathEvidenceV2(doc))
+})
