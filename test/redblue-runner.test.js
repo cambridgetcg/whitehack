@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
@@ -15,6 +17,17 @@ import { loadWitnessBundle, parseLeanAxiomsOutput, runRedBlue } from '../bin/whi
 
 const LAB_CONTRACTS = fileURLToPath(new URL('../lab/contracts', import.meta.url))
 const LAB_LEAN = fileURLToPath(new URL('../lab/lean', import.meta.url))
+
+function hasLakeToolchain() {
+  const elanLake = join(homedir(), '.elan/bin/lake')
+  const bin = existsSync(elanLake) ? elanLake : 'lake'
+  try {
+    execFileSync(bin, ['--version'], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+}
 
 test('parseLeanAxiomsOutput parses standard, zero-axiom, multiline, and sorryAx lines accurately', () => {
   const sample = [
@@ -31,7 +44,51 @@ test('parseLeanAxiomsOutput parses standard, zero-axiom, multiline, and sorryAx 
   ])
 })
 
-test('redblue runner builds real Lean 4 proofs and emits schema-valid math-evidence/v2', async () => {
+test('redblue runner emits schema-valid math-evidence/v2 with scanner + witness-json without external toolchains', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'whitehack-redblue-e2e-'))
+  try {
+    const bundlePath = join(dir, 'witness.json')
+    await writeFile(bundlePath, JSON.stringify({
+      engine: 'bun-test',
+      version: '1.3.5',
+      probes: [
+        { id: 'RED-LAB-01', target: 'StaleOracleVault.sol:14', falsified: true, witness: { stalePrice: 100 } },
+      ],
+    }))
+    const result = await runRedBlue({
+      target: LAB_CONTRACTS,
+      foundry: null,
+      halmos: null,
+      halmosSolver: 'yices',
+      halmosLoop: 3,
+      lean: null,
+      leanAudit: 'AxiomAudit.lean',
+      witnessJson: bundlePath,
+      specReview: 'human-reviewed',
+      out: null,
+      json: true,
+    })
+
+    assert.equal(result.document.document_type, MATH_EVIDENCE_V2_DOCUMENT_TYPE)
+    assert.equal(result.document.epistemic_summary.highest_tier, 'executable-witness')
+    assert.equal(result.document.epistemic_summary.executable_witness_count, '1')
+    assert.equal(result.document.epistemic_summary.falsified_count, '1')
+    assert.ok(result.document.signal_vector.some((s) => s.check === 'stale-oracle'))
+
+    const schema = JSON.parse(
+      await readFile(new URL('../schema/math-evidence-v2.schema.json', import.meta.url), 'utf8'),
+    )
+    const validate = new Ajv2020({ strict: true }).compile(schema)
+    assert.equal(validate(result.document), true, JSON.stringify(validate.errors))
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test(
+  'redblue runner builds real Lean 4 proofs and emits schema-valid math-evidence/v2',
+  { skip: !hasLakeToolchain() ? 'Lean 4 (lake) toolchain not installed on this runner' : false },
+  async () => {
   const result = await runRedBlue({
     target: LAB_CONTRACTS,
     foundry: null,
