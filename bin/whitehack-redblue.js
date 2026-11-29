@@ -46,6 +46,7 @@ options:
   --halmos-loop <n>       Halmos loop unroll bound (default: 3)
   --lean <dir>            Run Lean 4 lake build & #print axioms audit in <dir>
   --lean-audit <file>     Lean file printing axioms (default: AxiomAudit.lean inside --lean dir)
+  --witness-json <file>   Ingest Go/Bun/Foundry Red executable-witness bundle JSON
   --spec-review <state>   Spec review state: unreviewed | human-reviewed | adversarially-reviewed
                           (default: unreviewed)
   --out <file>            Write exact canonical whitehack-math-evidence/v2 bytes to <file>
@@ -388,6 +389,51 @@ function runLean(leanDir, auditFile, targetDigest, specReview) {
   return { version, receipts }
 }
 
+const WITNESS_ENGINES = new Set(['forge-evm', 'go-test', 'bun-test'])
+
+export function loadWitnessBundle(bundlePath, targetDigest, specReview) {
+  const abs = resolve(bundlePath)
+  const raw = readFileSync(abs, 'utf8')
+  const parsed = JSON.parse(raw)
+  const engine = parsed?.engine
+  if (!WITNESS_ENGINES.has(engine)) {
+    throw new Error(`witness bundle engine must be one of forge-evm, go-test, bun-test (got ${String(engine)})`)
+  }
+  const version = typeof parsed.version === 'string' && parsed.version.length > 0 ? parsed.version : 'unknown'
+  const probes = Array.isArray(parsed.probes) ? parsed.probes : []
+  const specDigest = sha256Hex(raw)
+  const receipts = []
+  for (const probe of probes) {
+    if (!probe || typeof probe.id !== 'string' || probe.id.length === 0) {
+      throw new Error('each witness bundle probe must carry a non-empty string id')
+    }
+    const falsified = Boolean(probe.falsified)
+    const claimSymbol = typeof probe.claim_symbol === 'string' && probe.claim_symbol.length > 0
+      ? probe.claim_symbol
+      : `${probe.id}:${typeof probe.target === 'string' ? probe.target : 'probe'}`
+    const witnessDigest = falsified
+      ? sha256Hex(JSON.stringify({ id: probe.id, target: probe.target ?? null, witness: probe.witness ?? null }))
+      : null
+    receipts.push({
+      id: `urn:whitehack:receipt:${engine}:${probe.id}`,
+      axis: falsified ? 'reproduction' : 'observation',
+      polarity: falsified ? 'refute' : 'support',
+      epistemic_tier: 'executable-witness',
+      verdict: falsified ? 'falsified-with-witness' : 'inconclusive',
+      checker: { engine, version, independent_checkers: [] },
+      claim_symbol: claimSymbol.slice(0, 256),
+      target_digest: targetDigest,
+      spec_digest: specDigest,
+      witness_digest: witnessDigest,
+      axioms: [],
+      sorry_free: null,
+      bound: null,
+      spec_review: specReview,
+    })
+  }
+  return { engine, version, receipts }
+}
+
 function parseArgs(argv) {
   const opts = {
     command: argv[0],
@@ -398,6 +444,7 @@ function parseArgs(argv) {
     halmosLoop: 3,
     lean: null,
     leanAudit: 'AxiomAudit.lean',
+    witnessJson: null,
     specReview: 'unreviewed',
     out: null,
     json: false,
@@ -416,6 +463,7 @@ function parseArgs(argv) {
     else if (arg === '--halmos-loop') opts.halmosLoop = Number.parseInt(next(), 10)
     else if (arg === '--lean') opts.lean = next()
     else if (arg === '--lean-audit') opts.leanAudit = next()
+    else if (arg === '--witness-json') opts.witnessJson = next()
     else if (arg === '--spec-review') opts.specReview = next()
     else if (arg === '--out') opts.out = next()
     else if (arg === '--json') opts.json = true
@@ -459,6 +507,11 @@ export async function runRedBlue(opts) {
     const l = runLean(resolve(opts.lean), opts.leanAudit, targetDigest, opts.specReview)
     allReceipts.push(...l.receipts)
     enginesRun.push(`lean4:${l.version}`)
+  }
+  if (opts.witnessJson) {
+    const w = loadWitnessBundle(resolve(opts.witnessJson), targetDigest, opts.specReview)
+    allReceipts.push(...w.receipts)
+    enginesRun.push(`${w.engine}:${w.version}`)
   }
 
   const supportRefs = allReceipts

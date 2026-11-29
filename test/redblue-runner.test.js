@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import Ajv2020 from 'ajv/dist/2020.js'
@@ -9,7 +11,7 @@ import {
   addressMathEvidenceV2,
   parseMathEvidenceV2Bytes,
 } from '../src/math-evidence-v2.js'
-import { parseLeanAxiomsOutput, runRedBlue } from '../bin/whitehack-redblue.js'
+import { loadWitnessBundle, parseLeanAxiomsOutput, runRedBlue } from '../bin/whitehack-redblue.js'
 
 const LAB_CONTRACTS = fileURLToPath(new URL('../lab/contracts', import.meta.url))
 const LAB_LEAN = fileURLToPath(new URL('../lab/lean', import.meta.url))
@@ -62,4 +64,28 @@ test('redblue runner builds real Lean 4 proofs and emits schema-valid math-evide
   )
   const validate = new Ajv2020({ strict: true }).compile(schema)
   assert.equal(validate(result.document), true, JSON.stringify(validate.errors))
+})
+
+test('loadWitnessBundle ingests go-test and bun-test probes into executable-witness receipts', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'whitehack-witness-'))
+  try {
+    const bundlePath = join(dir, 'witness.json')
+    await writeFile(bundlePath, JSON.stringify({
+      engine: 'go-test',
+      version: '1.25.0',
+      probes: [
+        { id: 'RED-1', target: 'x/foo.go:10', falsified: true, witness: { wrapped: 999 } },
+        { id: 'CHECK-2', target: 'x/foo.go:20', falsified: false, witness: { blocked: true } },
+      ],
+    }))
+    const loaded = loadWitnessBundle(bundlePath, `sha256:${'a'.repeat(64)}`, 'adversarially-reviewed')
+    assert.equal(loaded.engine, 'go-test')
+    assert.equal(loaded.receipts.length, 2)
+    assert.equal(loaded.receipts[0].verdict, 'falsified-with-witness')
+    assert.match(loaded.receipts[0].witness_digest, /^sha256:[0-9a-f]{64}$/)
+    assert.equal(loaded.receipts[1].verdict, 'inconclusive')
+    assert.equal(loaded.receipts[1].witness_digest, null)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

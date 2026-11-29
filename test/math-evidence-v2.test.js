@@ -340,3 +340,57 @@ test('math-evidence-v2 module graph is zero-I/O and exported by package.json', a
     fileURLToPath(new URL('../schema/math-evidence-v2.schema.json', import.meta.url)),
   )
 })
+
+test('accepts go-test and bun-test executable-witness receipts under Ajv2020 and canonical round-trip', async () => {
+  const schema = JSON.parse(
+    await readFile(new URL('../schema/math-evidence-v2.schema.json', import.meta.url), 'utf8'),
+  )
+  const validate = new Ajv2020({ strict: true }).compile(schema)
+
+  const doc = createMathEvidenceV2({
+    capsule: capsule(),
+    axes: axes(),
+    verification_receipts: [
+      {
+        id: 'urn:whitehack:receipt:go-test:RED-ZRN-01',
+        axis: 'reproduction',
+        polarity: 'refute',
+        epistemic_tier: 'executable-witness',
+        verdict: 'falsified-with-witness',
+        checker: { engine: 'go-test', version: '1.25.0', independent_checkers: [] },
+        claim_symbol: 'x/vesting_rewards/keeper.FalsifyVesting',
+        target_digest: DIGEST_A,
+        spec_digest: DIGEST_B,
+        witness_digest: DIGEST_C,
+        axioms: [],
+        sorry_free: null,
+        bound: null,
+        spec_review: 'adversarially-reviewed',
+      },
+      {
+        id: 'urn:whitehack:receipt:bun-test:RED-AT-01',
+        axis: 'reproduction',
+        polarity: 'refute',
+        epistemic_tier: 'executable-witness',
+        verdict: 'falsified-with-witness',
+        checker: { engine: 'bun-test', version: '1.3.5', independent_checkers: [] },
+        claim_symbol: 'services/identity/crypto.canonicalFederationWakeHandshakeBytes',
+        target_digest: DIGEST_A,
+        spec_digest: DIGEST_B,
+        witness_digest: DIGEST_C,
+        axioms: [],
+        sorry_free: null,
+        bound: null,
+        spec_review: 'adversarially-reviewed',
+      },
+    ],
+  })
+
+  assert.equal(validate(doc), true, JSON.stringify(validate.errors))
+  assert.equal(doc.epistemic_summary.highest_tier, 'executable-witness')
+  assert.equal(doc.epistemic_summary.executable_witness_count, '2')
+  assert.equal(doc.epistemic_summary.falsified_count, '2')
+  assert.equal(doc.epistemic_summary.unreviewed_spec_count, '0')
+  const reparsed = parseMathEvidenceV2Bytes(encodeMathEvidenceV2(doc))
+  assert.equal(addressMathEvidenceV2(reparsed), addressMathEvidenceV2(doc))
+})

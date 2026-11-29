@@ -73,6 +73,8 @@ const VERDICTS = new Set([
 const CHECKER_ENGINES = new Set([
   'whitehack-scanner',
   'forge-evm',
+  'go-test',
+  'bun-test',
   'halmos',
   'z3',
   'certora',

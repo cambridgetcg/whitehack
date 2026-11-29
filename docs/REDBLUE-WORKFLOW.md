@@ -7,7 +7,7 @@ This guide defines how `whitehack` (`v0.11.0-dev.0`), **Foundry**, **Halmos (SMT
 | Tier | Engine | Honest Claim | What It Cannot Claim |
 |---|---|---|---|
 | `heuristic-prompt` | `whitehack` (52 checks incl. 5 formal-honesty checks) | Points a review flashlight at common state lies and proof theater. | Cannot prove exploitability or safety on empty output. |
-| `executable-witness` | Foundry (`forge test`) | Concrete, zero-false-positive execution trace violating an invariant. | Cannot prove no other exploit remains after patching. |
+| `executable-witness` | Foundry (`forge-evm`), Go (`go-test`), Bun (`bun-test`) | Concrete, zero-false-positive execution trace violating an invariant (ingestable via `--foundry` or `--witness-json`). | Cannot prove no other exploit remains after patching. |
 | `bounded-symbolic` | Halmos (`--solver yices\|z3 --loop N`) / Foundry fuzz | Proves or falsifies an invariant across all inputs within stated bound `N`. | Cannot rule out bugs beyond bound `N` or outside the model. |
 | `kernel-checked` | Lean 4 (`lake build` + `#print axioms`) | Machine-checked proof under explicit `spec_digest`, `target_digest`, and kernel axioms. | Does not establish spec-to-intent alignment without human/adversarial review (`spec_review`). |
 

@@ -46,6 +46,8 @@ export type VerificationVerdict =
 export type VerificationCheckerEngine =
   | 'whitehack-scanner'
   | 'forge-evm'
+  | 'go-test'
+  | 'bun-test'
   | 'halmos'
   | 'z3'
   | 'certora'
