@@ -112,6 +112,20 @@ function isWithin(root, candidate) {
   )
 }
 
+const GENERATED_FILE_SUFFIXES = Object.freeze([
+  '.pb.go',
+  '.pb.gw.go',
+  '_pb2.py',
+  '_pb2_grpc.py',
+  '.generated.ts',
+  '.generated.js',
+])
+
+function isGeneratedFile(name) {
+  const lower = name.toLowerCase()
+  return GENERATED_FILE_SUFFIXES.some((suffix) => lower.endsWith(suffix))
+}
+
 function isSupportedFile(name) {
   return name === '.env' || Object.hasOwn(LANGUAGE_BY_EXTENSION, extname(name).toLowerCase())
 }
@@ -188,6 +202,10 @@ async function collectFiles(path, relativeRoot, depth, state) {
     }
     if (!current.isFile()) {
       state.nonRegularPaths += 1
+      continue
+    }
+    if (state.skipGenerated && isGeneratedFile(entry.name)) {
+      state.excludedPaths += 1
       continue
     }
     if (!isSupportedFile(entry.name)) {
@@ -274,21 +292,25 @@ async function boundedRead(candidate, state) {
 }
 
 function normalizeOptions(options) {
-  if (options === undefined) return { limits: DEFAULT_SCAN_LIMITS }
+  if (options === undefined) return { limits: DEFAULT_SCAN_LIMITS, skipGenerated: false }
   if (!options || typeof options !== 'object' || Array.isArray(options)) {
     fail('scan_options_invalid', 'scan options must be an object')
   }
-  if (Object.keys(options).some((key) => key !== 'limits')) {
+  if (Object.keys(options).some((key) => key !== 'limits' && key !== 'skipGenerated')) {
     fail('scan_options_invalid', 'scan options contain an unknown field')
   }
-  return { limits: normalizeLimits(options.limits) }
+  const skipGenerated = options.skipGenerated ?? false
+  if (typeof skipGenerated !== 'boolean') {
+    fail('scan_options_invalid', 'scan options skipGenerated must be a boolean')
+  }
+  return { limits: normalizeLimits(options.limits), skipGenerated }
 }
 
 export async function scanDetailed(root, options) {
   if (typeof root !== 'string' || root.length === 0) {
     fail('scan_root_invalid', 'scan root must be a non-empty string')
   }
-  const { limits } = normalizeOptions(options)
+  const { limits, skipGenerated } = normalizeOptions(options)
   validatePath(root, limits)
 
   let rootInfo
@@ -314,6 +336,7 @@ export async function scanDetailed(root, options) {
   const state = {
     canonicalRoot: rootInfo.isFile() ? dirname(canonicalRoot) : canonicalRoot,
     limits,
+    skipGenerated,
     files: [],
     entryCount: 0,
     totalBytes: 0,

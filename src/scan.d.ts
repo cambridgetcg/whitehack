@@ -81,6 +81,7 @@ export class ScanError extends Error {
 
 export interface ScanOptions {
   readonly limits?: Partial<WhitehackScanLimits>
+  readonly skipGenerated?: boolean
 }
 
 export function scanDetailed(

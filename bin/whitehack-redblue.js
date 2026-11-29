@@ -46,7 +46,8 @@ options:
   --halmos-loop <n>       Halmos loop unroll bound (default: 3)
   --lean <dir>            Run Lean 4 lake build & #print axioms audit in <dir>
   --lean-audit <file>     Lean file printing axioms (default: AxiomAudit.lean inside --lean dir)
-  --witness-json <file>   Ingest Go/Bun/Foundry Red executable-witness bundle JSON
+  --witness-json <file>   Ingest executable-witness bundle JSON (forge-evm, go-test, bun-test, node-test, cargo-test, qemu-harness)
+  --skip-generated        Skip generated protobuf/binding files (*.pb.go, *_pb2.py, *.generated.ts) during triage scan
   --spec-review <state>   Spec review state: unreviewed | human-reviewed | adversarially-reviewed
                           (default: unreviewed)
   --out <file>            Write exact canonical whitehack-math-evidence/v2 bytes to <file>
@@ -384,7 +385,14 @@ function runLean(leanDir, auditFile, targetDigest, specReview) {
   return { version, receipts }
 }
 
-const WITNESS_ENGINES = new Set(['forge-evm', 'go-test', 'bun-test'])
+const WITNESS_ENGINES = new Set([
+  'forge-evm',
+  'go-test',
+  'bun-test',
+  'node-test',
+  'cargo-test',
+  'qemu-harness',
+])
 
 export function loadWitnessBundle(bundlePath, targetDigest, specReview) {
   const abs = resolve(bundlePath)
@@ -392,7 +400,7 @@ export function loadWitnessBundle(bundlePath, targetDigest, specReview) {
   const parsed = JSON.parse(raw)
   const engine = parsed?.engine
   if (!WITNESS_ENGINES.has(engine)) {
-    throw new Error(`witness bundle engine must be one of forge-evm, go-test, bun-test (got ${String(engine)})`)
+    throw new Error(`witness bundle engine must be one of ${[...WITNESS_ENGINES].join(', ')} (got ${String(engine)})`)
   }
   const version = typeof parsed.version === 'string' && parsed.version.length > 0 ? parsed.version : 'unknown'
   const probes = Array.isArray(parsed.probes) ? parsed.probes : []
@@ -440,6 +448,7 @@ function parseArgs(argv) {
     lean: null,
     leanAudit: 'AxiomAudit.lean',
     witnessJson: null,
+    skipGenerated: false,
     specReview: 'unreviewed',
     out: null,
     json: false,
@@ -459,6 +468,7 @@ function parseArgs(argv) {
     else if (arg === '--lean') opts.lean = next()
     else if (arg === '--lean-audit') opts.leanAudit = next()
     else if (arg === '--witness-json') opts.witnessJson = next()
+    else if (arg === '--skip-generated') opts.skipGenerated = true
     else if (arg === '--spec-review') opts.specReview = next()
     else if (arg === '--out') opts.out = next()
     else if (arg === '--json') opts.json = true
@@ -473,7 +483,10 @@ function unassessed(note = null) {
 
 export async function runRedBlue(opts) {
   const targetPath = resolve(opts.target)
-  const scanned = await scanDetailed(targetPath)
+  const scanned = await scanDetailed(
+    targetPath,
+    opts.skipGenerated ? { skipGenerated: true } : undefined,
+  )
   const scanResult = createScanResult({
     version: VERSION.slice(1),
     checkCount: CHECKS.length,
